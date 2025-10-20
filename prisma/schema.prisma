@@ -1,0 +1,99 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  USER
+}
+
+enum OpenMode {
+  INTERNAL
+  EXTERNAL
+  SMART
+}
+
+model User {
+  id         String   @id @default(cuid())
+  email      String   @unique
+  password   String   // bcrypt hash
+  name       String?
+  role       Role     @default(USER)
+  avatarUrl  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  pins       Pin[]
+  metrics    Metric[]
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  icon      String?
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  apps      App[]
+}
+
+model App {
+  id               String   @id @default(cuid())
+  name             String
+  slug             String   @unique
+  description      String?  @db.Text
+  url              String
+  openMode         OpenMode @default(INTERNAL)
+  allowlistDomains String?  @db.Text // CSV de domínios
+  icon             String?
+  tags             String?  @db.Text // CSV
+  active           Boolean  @default(true)
+  order            Int      @default(0)
+  category         Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  categoryId       String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  metrics          Metric[]
+  pins             Pin[]
+
+  @@index([categoryId])
+  @@index([slug])
+  @@index([active])
+}
+
+model Pin {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  app       App      @relation(fields: [appId], references: [id], onDelete: Cascade)
+  appId     String
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, appId])
+  @@index([userId])
+}
+
+model Metric {
+  id        String   @id @default(cuid())
+  app       App      @relation(fields: [appId], references: [id], onDelete: Cascade)
+  appId     String
+  openedAt  DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId    String?
+  userAgent String?  @db.Text
+  referrer  String?  @db.Text
+
+  @@index([appId])
+  @@index([openedAt])
+}
